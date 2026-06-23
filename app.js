@@ -13,6 +13,8 @@ const state = {
   shuffle: false,
   repeat: 'off',       // 'off' | 'all' | 'one'
   filter: '',
+  favorites: new Set(),// set of track keys
+  tab: 'library',      // 'library' | 'favorites'
 };
 
 const audio = document.getElementById('audio');
@@ -46,6 +48,14 @@ const els = {
   shuffleBtn: $('shuffle-btn'),
   repeatBtn: $('repeat-btn'),
   volume: $('volume'),
+  npFav: $('np-fav'),
+  // favorites view
+  libraryView: $('library-view'),
+  favoritesView: $('favorites-view'),
+  favList: $('fav-list'),
+  favEmpty: $('fav-empty'),
+  favToolbar: $('fav-toolbar'),
+  favCountLabel: $('fav-count-label'),
 };
 
 /* SVG icons */
@@ -55,6 +65,10 @@ const ICON = {
   playLg: '<svg viewBox="0 0 24 24" width="42" height="42"><path fill="currentColor" d="M7 5v14l12-7L7 5z"/></svg>',
   pauseLg: '<svg viewBox="0 0 24 24" width="42" height="42"><path fill="currentColor" d="M7 5h4v14H7V5zm6 0h4v14h-4V5z"/></svg>',
   note: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M9 18a3 3 0 1 1-2-2.83V6.5a1 1 0 0 1 .76-.97l9-2.25A1 1 0 0 1 18 4.25V15a3 3 0 1 1-2-2.83V8.78l-7 1.75v6.06A3 3 0 0 1 9 18z"/></svg>',
+  heart: '<svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M16.5 3c-1.74 0-3.41.81-4.5 2.09C10.91 3.81 9.24 3 7.5 3 4.42 3 2 5.42 2 8.5c0 3.78 3.4 6.86 8.55 11.54L12 21.35l1.45-1.32C18.6 15.36 22 12.28 22 8.5 22 5.42 19.58 3 16.5 3zm-4.4 15.55l-.1.1-.1-.1C7.14 14.24 4 11.39 4 8.5 4 6.5 5.5 5 7.5 5c1.54 0 3.04.99 3.57 2.36h1.87C13.46 5.99 14.96 5 16.5 5c2 0 3.5 1.5 3.5 3.5 0 2.89-3.14 5.74-7.9 10.05z"/></svg>',
+  heartFill: '<svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>',
+  heartLg: '<svg viewBox="0 0 24 24" width="26" height="26"><path fill="currentColor" d="M16.5 3c-1.74 0-3.41.81-4.5 2.09C10.91 3.81 9.24 3 7.5 3 4.42 3 2 5.42 2 8.5c0 3.78 3.4 6.86 8.55 11.54L12 21.35l1.45-1.32C18.6 15.36 22 12.28 22 8.5 22 5.42 19.58 3 16.5 3zm-4.4 15.55l-.1.1-.1-.1C7.14 14.24 4 11.39 4 8.5 4 6.5 5.5 5 7.5 5c1.54 0 3.04.99 3.57 2.36h1.87C13.46 5.99 14.96 5 16.5 5c2 0 3.5 1.5 3.5 3.5 0 2.89-3.14 5.74-7.9 10.05z"/></svg>',
+  heartLgFill: '<svg viewBox="0 0 24 24" width="26" height="26"><path fill="currentColor" d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>',
 };
 
 /* ============================================================
@@ -239,6 +253,135 @@ async function clearLibrary() {
   render();
 }
 
+/* ============================================================
+   FAVORITES
+   ============================================================ */
+const FAV_KEY = 'music-player-favorites';
+
+function loadFavorites() {
+  try {
+    const raw = localStorage.getItem(FAV_KEY);
+    if (raw) state.favorites = new Set(JSON.parse(raw));
+  } catch (_) { /* ignore */ }
+}
+
+function saveFavorites() {
+  try {
+    localStorage.setItem(FAV_KEY, JSON.stringify([...state.favorites]));
+  } catch (_) { /* ignore */ }
+}
+
+function toggleFavorite(key) {
+  if (state.favorites.has(key)) state.favorites.delete(key);
+  else state.favorites.add(key);
+  saveFavorites();
+  syncFavUI(key);
+  renderFavorites();
+}
+
+// Update all heart buttons for a given track key, plus the Now Playing heart.
+function syncFavUI(key) {
+  const isFav = state.favorites.has(key);
+  const track = state.tracks.find((t) => t.key === key);
+  if (track) {
+    document.querySelectorAll(`.song-row[data-id="${track.id}"] .song-fav`).forEach((btn) => {
+      btn.classList.toggle('active', isFav);
+      btn.innerHTML = isFav ? ICON.heartFill : ICON.heart;
+    });
+  }
+  const cur = currentTrack();
+  if (cur && cur.key === key) updateNpFav(cur);
+}
+
+function updateNpFav(t) {
+  const isFav = state.favorites.has(t.key);
+  els.npFav.classList.toggle('active', isFav);
+  els.npFav.innerHTML = isFav ? ICON.heartLgFill : ICON.heartLg;
+}
+
+function shuffleFavorites() {
+  const favs = favoriteTracks();
+  if (!favs.length) return;
+  state.shuffle = true;
+  syncToggleUI();
+  // Build a queue made only of favorite indices.
+  const favIdx = favs.map((t) => state.tracks.indexOf(t));
+  for (let i = favIdx.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [favIdx[i], favIdx[j]] = [favIdx[j], favIdx[i]];
+  }
+  state.queue = favIdx;
+  state.qPos = 0;
+  loadAndPlay();
+}
+
+/* ============================================================
+   ARTIST / ARTWORK LOOKUP (iTunes Search API via JSONP)
+   Uses the song's file name to find the singer + album art,
+   the same catalog Apple Music uses. No API key, no CORS issues.
+   ============================================================ */
+function cleanQuery(name) {
+  return name
+    .replace(/\.[^.]+$/, '')                 // strip extension (safety)
+    .replace(/^\s*\d+[\s._-]+/, '')          // leading track numbers "01 - "
+    .replace(/[_]+/g, ' ')                   // underscores -> spaces
+    .replace(/\b(official|audio|video|lyrics|hd|hq|mv|m\/v|full)\b/gi, '')
+    .replace(/[\(\[\{].*?[\)\]\}]/g, '')     // (Official Video) etc.
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function jsonp(url, timeout = 8000) {
+  return new Promise((resolve, reject) => {
+    const cb = 'itcb_' + Math.random().toString(36).slice(2);
+    const script = document.createElement('script');
+    let done = false;
+    const cleanup = () => {
+      done = true;
+      delete window[cb];
+      if (script.parentNode) script.parentNode.removeChild(script);
+    };
+    window[cb] = (data) => { if (!done) { cleanup(); resolve(data); } };
+    script.onerror = () => { if (!done) { cleanup(); reject(new Error('jsonp error')); } };
+    script.src = url + (url.includes('?') ? '&' : '?') + 'callback=' + cb;
+    document.head.appendChild(script);
+    setTimeout(() => { if (!done) { cleanup(); reject(new Error('jsonp timeout')); } }, timeout);
+  });
+}
+
+// Look up artist + artwork for a track whose tags didn't provide them.
+async function lookupArtist(track) {
+  if (track._lookedUp) return;
+  track._lookedUp = true;
+  if (!navigator.onLine) return;
+
+  const term = cleanQuery(track.title);
+  if (!term) return;
+
+  try {
+    const url = `https://itunes.apple.com/search?term=${encodeURIComponent(term)}&entity=song&limit=1`;
+    const data = await jsonp(url);
+    const r = data && data.results && data.results[0];
+    if (!r) return;
+
+    // Keep the file name as the displayed title; only fill in singer + album art.
+    let changed = false;
+    if (!track.artist && r.artistName) { track.artist = r.artistName; changed = true; }
+    if (!track.album && r.collectionName) { track.album = r.collectionName; }
+    // Use high-res Apple artwork only if the song has no embedded art.
+    if (!track.artworkUrl && r.artworkUrl100) {
+      track.artworkUrl = r.artworkUrl100.replace(/\/\d+x\d+bb\./, '/600x600bb.');
+      changed = true;
+    }
+    if (changed) { refreshTrack(track); persistMeta(track); }
+  } catch (_) { /* offline or no match — leave as Unknown Artist */ }
+}
+
+// Kick off artist lookups for any tracks still missing an artist.
+function lookupMissingArtists() {
+  state.tracks.filter((t) => !t.artist && !t._lookedUp).slice(0, 50).forEach((t) => lookupArtist(t));
+}
+
 function rebuildQueueAfterMutation() {
   const cur = currentTrack();
   if (!cur) { state.queue = []; state.qPos = -1; return; }
@@ -262,7 +405,7 @@ function readTags(track) {
     window.jsmediatags.read(track.file, {
       onSuccess: ({ tags }) => {
         if (!tags) return;
-        if (tags.title) track.title = tags.title;
+        // Title intentionally stays as the file name (without extension).
         if (tags.artist) track.artist = tags.artist;
         if (tags.album) track.album = tags.album;
         if (tags.track) track.track = parseInt(tags.track, 10) || 0;
@@ -277,10 +420,11 @@ function readTags(track) {
         }
         refreshTrack(track);
         persistMeta(track);
+        if (!track.artist || !track.artworkUrl) lookupArtist(track);
       },
-      onError: () => {},
+      onError: () => { lookupArtist(track); },
     });
-  } catch (_) { /* ignore */ }
+  } catch (_) { lookupArtist(track); }
 }
 
 // Read duration without disturbing playback, using a throwaway element.
@@ -320,6 +464,25 @@ function render() {
   }
   els.songList.appendChild(frag);
   updatePlayingHighlight();
+  renderFavorites();
+}
+
+function favoriteTracks() {
+  return state.tracks.filter((t) => state.favorites.has(t.key));
+}
+
+function renderFavorites() {
+  const favs = favoriteTracks();
+  const has = favs.length > 0;
+  els.favEmpty.classList.toggle('hidden', has);
+  els.favToolbar.hidden = !has;
+  els.favCountLabel.textContent = `${favs.length} song${favs.length === 1 ? '' : 's'}`;
+
+  els.favList.innerHTML = '';
+  const frag = document.createDocumentFragment();
+  for (const t of favs) frag.appendChild(renderRow(t));
+  els.favList.appendChild(frag);
+  updatePlayingHighlight();
 }
 
 function renderRow(t) {
@@ -334,18 +497,24 @@ function renderRow(t) {
 
   const info = document.createElement('div');
   info.className = 'song-info';
-  const sub = [t.artist, t.album].filter(Boolean).join(' — ') || 'Unknown Artist';
-  info.innerHTML = `<div class="song-title">${esc(t.title)}</div><div class="song-sub">${esc(sub)}</div>`;
+  info.innerHTML = `<div class="song-title">${esc(t.title)}</div>`;
 
   const eq = document.createElement('div');
   eq.className = 'eq';
   eq.innerHTML = '<span></span><span></span><span></span>';
 
+  const fav = document.createElement('button');
+  const isFav = state.favorites.has(t.key);
+  fav.className = 'song-fav' + (isFav ? ' active' : '');
+  fav.setAttribute('aria-label', 'Favorite');
+  fav.innerHTML = isFav ? ICON.heartFill : ICON.heart;
+  fav.addEventListener('click', (e) => { e.stopPropagation(); toggleFavorite(t.key); });
+
   const dur = document.createElement('div');
   dur.className = 'song-dur';
   dur.textContent = t.duration ? fmtTime(t.duration) : '';
 
-  li.append(art, info, eq, dur);
+  li.append(art, info, eq, dur, fav);
   li.addEventListener('click', () => playFromLibrary(t.id));
   attachLongPress(li, () => {
     if (confirm(`Remove "${t.title}" from your library?`)) removeTrack(t.id);
@@ -371,22 +540,20 @@ function attachLongPress(el, cb) {
 }
 
 function refreshTrack(track) {
-  // Update the row in place if visible.
-  const row = els.songList.querySelector(`[data-id="${track.id}"]`);
-  if (row) {
+  // Update the row in place wherever it appears (library + favorites).
+  const rows = document.querySelectorAll(`.song-row[data-id="${track.id}"]`);
+  rows.forEach((row) => {
     const art = row.querySelector('.song-art');
     if (track.artworkUrl) { art.style.backgroundImage = `url("${track.artworkUrl}")`; art.innerHTML = ''; }
-    const sub = [track.artist, track.album].filter(Boolean).join(' — ') || 'Unknown Artist';
     row.querySelector('.song-title').textContent = track.title;
-    row.querySelector('.song-sub').textContent = sub;
-  }
+  });
   // If it's the current track, refresh players too.
   if (currentTrack() && currentTrack().id === track.id) updateNowPlayingUI();
 }
 
 function updatePlayingHighlight() {
   const cur = currentTrack();
-  const rows = els.songList.querySelectorAll('.song-row');
+  const rows = document.querySelectorAll('.song-row');
   rows.forEach((r) => {
     const on = cur && r.dataset.id === cur.id;
     r.classList.toggle('playing', !!on);
@@ -494,7 +661,11 @@ function cycleRepeat() {
 function syncToggleUI() {
   els.shuffleBtn.classList.toggle('active', state.shuffle);
   els.repeatBtn.classList.toggle('active', state.repeat !== 'off');
-  els.repeatBtn.style.color = state.repeat === 'one' ? 'var(--accent)' : '';
+  els.repeatBtn.classList.toggle('repeat-one', state.repeat === 'one');
+  const label = state.repeat === 'one' ? 'Repeat one song'
+    : state.repeat === 'all' ? 'Repeat all' : 'Repeat off';
+  els.repeatBtn.setAttribute('aria-label', label);
+  els.repeatBtn.title = label;
 }
 
 /* ============================================================
@@ -509,6 +680,7 @@ function updateNowPlayingUI() {
   els.miniTitle.textContent = t.title;
   els.npTitle.textContent = t.title;
   els.npArtist.textContent = artist;
+  updateNpFav(t);
 
   if (t.artworkUrl) {
     els.miniArt.style.backgroundImage = `url("${t.artworkUrl}")`;
@@ -535,17 +707,30 @@ function updatePlayIcons() {
   }
 }
 
+function setActiveTab(name) {
+  document.querySelectorAll('.tab').forEach((tab) => {
+    tab.classList.toggle('active', tab.dataset.tab === name);
+  });
+}
+
+function showTab(name) {
+  state.tab = name;
+  const fav = name === 'favorites';
+  els.libraryView.hidden = fav;
+  els.favoritesView.hidden = !fav;
+  if (fav) renderFavorites();
+  setActiveTab(name);
+}
+
 function openSheet() {
   els.npSheet.classList.add('open');
   els.npSheet.setAttribute('aria-hidden', 'false');
-  document.querySelector('.tab[data-tab="nowplaying"]').classList.add('active');
-  document.querySelector('.tab[data-tab="library"]').classList.remove('active');
+  setActiveTab('nowplaying');
 }
 function closeSheet() {
   els.npSheet.classList.remove('open');
   els.npSheet.setAttribute('aria-hidden', 'true');
-  document.querySelector('.tab[data-tab="nowplaying"]').classList.remove('active');
-  document.querySelector('.tab[data-tab="library"]').classList.add('active');
+  setActiveTab(state.tab);
 }
 
 /* ---------- progress ---------- */
@@ -636,14 +821,21 @@ function wire() {
   els.nextBtn.addEventListener('click', () => next(false));
   els.shuffleBtn.addEventListener('click', toggleShuffle);
   els.repeatBtn.addEventListener('click', cycleRepeat);
+  els.npFav.addEventListener('click', () => {
+    const t = currentTrack();
+    if (t) toggleFavorite(t.key);
+  });
+  $('fav-shuffle').addEventListener('click', shuffleFavorites);
 
   // tabs
   document.querySelectorAll('.tab').forEach((tab) => {
     tab.addEventListener('click', () => {
-      if (tab.dataset.tab === 'nowplaying') {
+      const name = tab.dataset.tab;
+      if (name === 'nowplaying') {
         if (currentTrack()) openSheet();
       } else {
         closeSheet();
+        showTab(name);
       }
     });
   });
@@ -690,6 +882,7 @@ function wire() {
     if (state.tracks.length && confirm('Remove ALL songs from your library?')) clearLibrary();
   });
 
+  loadFavorites();
   syncToggleUI();
   registerSW();
 
@@ -706,6 +899,8 @@ function afterAdd() {
       if (t.duration) persistMeta(t);
     });
   });
+  // Find singer + artwork for restored tracks that still lack an artist.
+  lookupMissingArtists();
 }
 
 /* Desktop drag-and-drop: drop audio files or whole folders onto the window. */

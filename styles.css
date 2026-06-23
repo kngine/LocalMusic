@@ -119,6 +119,14 @@ input { font-family: inherit; }
 .song-sub { font-size: 14px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .song-row.playing .song-title { color: var(--accent); }
 .song-dur { font-size: 13px; color: var(--text-3); flex-shrink: 0; }
+
+/* Heart / favorite on each row */
+.song-fav {
+  flex-shrink: 0; padding: 6px; display: flex; color: var(--text-3);
+  transition: transform 0.15s ease, color 0.15s ease;
+}
+.song-fav.active { color: var(--accent); }
+.song-fav:active { transform: scale(1.25); }
 .eq { display: none; width: 16px; height: 14px; gap: 2px; align-items: flex-end; flex-shrink: 0; }
 .song-row.playing .eq { display: flex; }
 .song-row.playing .song-dur { display: none; }
@@ -212,6 +220,9 @@ input { font-family: inherit; }
 .np-artist { font-size: 22px; color: rgba(255,255,255,0.65); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .np-more { width: 30px; height: 30px; border-radius: 50%; background: rgba(255,255,255,0.2); position: relative; flex-shrink: 0; }
 .np-more::after { content: "•••"; position: absolute; inset: 0; display: grid; place-items: center; font-size: 11px; letter-spacing: 1px; }
+.np-fav { flex-shrink: 0; padding: 4px; color: rgba(255,255,255,0.85); display: flex; transition: transform 0.15s ease, color 0.15s ease; }
+.np-fav.active { color: var(--accent); }
+.np-fav:active { transform: scale(1.2); }
 
 /* progress */
 .np-progress { margin-top: 22px; }
@@ -242,9 +253,16 @@ input[type="range"]::-webkit-slider-thumb {
   display: flex; align-items: center; justify-content: space-between; gap: 16px;
   margin-top: 36px;
 }
-.np-toggle { color: rgba(255,255,255,0.6); padding: 8px; display: flex; }
+.np-toggle { color: rgba(255,255,255,0.6); padding: 8px; display: flex; position: relative; }
 .np-toggle.active { color: #fff; }
-.np-toggle.active::after { content: ""; }
+.repeat-one-badge {
+  position: absolute; top: 2px; right: 2px;
+  font-size: 9px; font-weight: 800; line-height: 1;
+  background: var(--accent); color: #fff;
+  border-radius: 6px; padding: 1px 3px; display: none;
+}
+#repeat-btn.repeat-one .repeat-one-badge { display: block; }
+#repeat-btn.repeat-one { color: #fff; }
 .np-volume { flex: 1; display: flex; align-items: center; gap: 10px; color: rgba(255,255,255,0.5); }
 
 .hidden { display: none !important; }

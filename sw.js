@@ -1,6 +1,6 @@
 /* Service worker: caches the app shell so it works offline after first load.
    Audio files are local object URLs and are never cached here. */
-const CACHE = 'music-player-v2';
+const CACHE = 'music-player-v5';
 const SHELL = [
   './',
   './index.html',
@@ -31,6 +31,8 @@ self.addEventListener('fetch', (e) => {
   if (request.method !== 'GET') return;
   // Never intercept blob:/data: media.
   if (request.url.startsWith('blob:') || request.url.startsWith('data:')) return;
+  // Don't cache the iTunes lookup (unique callback URLs) or its artwork.
+  if (request.url.includes('itunes.apple.com') || request.url.includes('mzstatic.com')) return;
 
   e.respondWith(
     caches.match(request).then((cached) => {
