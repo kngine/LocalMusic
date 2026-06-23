@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#000000" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Music" />
+  <title>Music</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icons/icon.svg" />
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- ============ APP ROOT ============ -->
+  <div id="app">
+
+    <!-- ---------- LIBRARY VIEW ---------- -->
+    <main id="library-view" class="view">
+      <header class="page-header">
+        <h1 class="page-title">Library</h1>
+        <button id="add-btn" class="add-btn" aria-label="Add music">
+          <svg viewBox="0 0 24 24" width="26" height="26"><path fill="currentColor" d="M12 4a1 1 0 0 1 1 1v6h6a1 1 0 1 1 0 2h-6v6a1 1 0 1 1-2 0v-6H5a1 1 0 1 1 0-2h6V5a1 1 0 0 1 1-1z"/></svg>
+        </button>
+      </header>
+
+      <div class="search-wrap">
+        <div class="search-box">
+          <svg viewBox="0 0 24 24" width="18" height="18" class="search-icon"><path fill="currentColor" d="M10 4a6 6 0 1 0 3.7 10.7l4.3 4.3a1 1 0 0 0 1.4-1.4l-4.3-4.3A6 6 0 0 0 10 4zm-4 6a4 4 0 1 1 8 0 4 4 0 0 1-8 0z"/></svg>
+          <input id="search" type="search" placeholder="Search songs, artists, albums" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" />
+        </div>
+      </div>
+
+      <div class="toolbar" id="toolbar" hidden>
+        <span id="count-label" class="count-label">0 songs</span>
+        <div class="toolbar-actions">
+          <button id="shuffle-all" class="pill-btn">
+            <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M16 4l4 4-4 4V9h-2.6l-2 2.6L11.7 13l2.4-3.2A3 3 0 0 1 16.5 8H20V4zm0 16l4-4-4-4v3h-3.5a3 3 0 0 1-2.4-1.2L4.4 7.6A3 3 0 0 0 2 6.4H1v2h1a1 1 0 0 1 .8.4l5.7 6.4A3 3 0 0 0 11 17h5v3z"/></svg>
+            Shuffle
+          </button>
+        </div>
+      </div>
+
+      <!-- Empty state -->
+      <div id="empty-state" class="empty-state">
+        <div class="empty-art">
+          <svg viewBox="0 0 24 24" width="64" height="64"><path fill="currentColor" d="M9 18a3 3 0 1 1-2-2.83V6.5a1 1 0 0 1 .76-.97l9-2.25A1 1 0 0 1 18 4.25V15a3 3 0 1 1-2-2.83V8.78l-7 1.75v6.06A3 3 0 0 1 9 18z"/></svg>
+        </div>
+        <h2>No Music Yet</h2>
+        <p>Add songs from your iPhone to start your library.</p>
+        <button id="empty-add-btn" class="primary-btn">Add Music</button>
+        <p class="hint">On iPhone: tap <b>Add Music</b> &rarr; <b>Browse</b> &rarr; open your music folder &rarr; tap <b>Select</b> &rarr; <b>Select All</b> &rarr; <b>Open</b>.<br>On a computer you can also drag songs or a folder onto the window.</p>
+      </div>
+
+      <!-- Song list -->
+      <ul id="song-list" class="song-list"></ul>
+    </main>
+
+    <!-- ---------- MINI PLAYER ---------- -->
+    <div id="mini-player" class="mini-player" hidden>
+      <div class="mini-art" id="mini-art"></div>
+      <div class="mini-meta">
+        <div class="mini-title" id="mini-title">Not Playing</div>
+      </div>
+      <button class="mini-btn" id="mini-play" aria-label="Play/Pause"></button>
+      <button class="mini-btn" id="mini-next" aria-label="Next">
+        <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M6 5l9 7-9 7V5zm10 0h2v14h-2z"/></svg>
+      </button>
+    </div>
+
+    <!-- ---------- TAB BAR ---------- -->
+    <nav id="tab-bar" class="tab-bar">
+      <button class="tab active" data-tab="library">
+        <svg viewBox="0 0 24 24" width="24" height="24"><path fill="currentColor" d="M9 18a3 3 0 1 1-2-2.83V6.5a1 1 0 0 1 .76-.97l9-2.25A1 1 0 0 1 18 4.25V15a3 3 0 1 1-2-2.83V8.78l-7 1.75v6.06A3 3 0 0 1 9 18z"/></svg>
+        <span>Library</span>
+      </button>
+      <button class="tab" data-tab="nowplaying">
+        <svg viewBox="0 0 24 24" width="24" height="24"><path fill="currentColor" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm0-6a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16z"/></svg>
+        <span>Playing</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ---------- NOW PLAYING SHEET ---------- -->
+  <div id="np-sheet" class="np-sheet" aria-hidden="true">
+    <div class="np-bg" id="np-bg"></div>
+    <div class="np-content">
+      <button id="np-close" class="np-handle" aria-label="Close"></button>
+      <div class="np-art" id="np-art"></div>
+      <div class="np-info">
+        <div class="np-text">
+          <div class="np-title" id="np-title">Not Playing</div>
+          <div class="np-artist" id="np-artist"></div>
+        </div>
+        <button class="np-more" aria-label="More"></button>
+      </div>
+
+      <div class="np-progress">
+        <input id="seek" type="range" min="0" max="1000" value="0" step="1" />
+        <div class="np-times">
+          <span id="time-cur">0:00</span>
+          <span id="time-dur">-0:00</span>
+        </div>
+      </div>
+
+      <div class="np-controls">
+        <button id="prev-btn" class="ctl" aria-label="Previous">
+          <svg viewBox="0 0 24 24" width="34" height="34"><path fill="currentColor" d="M6 5h2v14H6V5zm12 0v14l-9-7 9-7z"/></svg>
+        </button>
+        <button id="play-btn" class="ctl ctl-play" aria-label="Play/Pause"></button>
+        <button id="next-btn" class="ctl" aria-label="Next">
+          <svg viewBox="0 0 24 24" width="34" height="34"><path fill="currentColor" d="M6 5l9 7-9 7V5zm10 0h2v14h-2z"/></svg>
+        </button>
+      </div>
+
+      <div class="np-bottom">
+        <button id="shuffle-btn" class="np-toggle" aria-label="Shuffle">
+          <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M16 4l4 4-4 4V9h-2.6l-2 2.6L11.7 13l2.4-3.2A3 3 0 0 1 16.5 8H20V4zm0 16l4-4-4-4v3h-3.5a3 3 0 0 1-2.4-1.2L4.4 7.6A3 3 0 0 0 2 6.4H1v2h1a1 1 0 0 1 .8.4l5.7 6.4A3 3 0 0 0 11 17h5v3z"/></svg>
+        </button>
+        <div class="np-volume">
+          <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M5 9v6h4l5 5V4L9 9H5z"/></svg>
+          <input id="volume" type="range" min="0" max="100" value="100" />
+          <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M5 9v6h4l5 5V4L9 9H5zm11 .5a4 4 0 0 1 0 5v-5z"/></svg>
+        </div>
+        <button id="repeat-btn" class="np-toggle" aria-label="Repeat">
+          <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hidden file inputs -->
+  <input id="file-input" type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.flac,.ogg,.opus,.alac" multiple hidden />
+  <input id="dir-input" type="file" hidden />
+
+  <audio id="audio" preload="metadata"></audio>
+
+  <script src="https://cdn.jsdelivr.net/npm/jsmediatags@3.9.7/dist/jsmediatags.min.js" defer></script>
+  <script src="db.js" defer></script>
+  <script src="app.js" defer></script>
+</body>
+</html>
